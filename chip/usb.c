@@ -76,6 +76,14 @@
 #ifndef FELUCCA_UAC_IAD
 #define FELUCCA_UAC_IAD 0
 #endif
+/* FELUCCA_UVC=1 (the Rasterbloom branch): a USB video function, the FM-1 as a webcam (uvc.c, uvc_desc.h: GPL-3.0-only,
+ * from Synthesthetic). Its stream is on EP4, the USB audio input's: not with FELUCCA_UAC. */
+#ifndef FELUCCA_UVC
+#define FELUCCA_UVC 0
+#endif
+#if FELUCCA_UVC && FELUCCA_UAC
+#error "FELUCCA_UVC: EP4 carries the video, so no USB audio (FELUCCA_UAC 0)"
+#endif
 #if FELUCCA_UAC_MIDI_LAST < 0 || FELUCCA_UAC_MIDI_LAST > 2
 #error "FELUCCA_UAC_MIDI_LAST is 0..2"
 #endif
@@ -632,9 +640,19 @@ static uint32_t midi_out_room(void)                  /* free slots in the out ri
     7, 5, 0x03, 2, 64, 0, 0,                               /* EP3 OUT bulk */                           \
     7, 5, 0x83, 2, 64, 0, 0,                               /* EP3 IN bulk */
 #define CDC_LEN 66                                         /* with its IAD */
+#if FELUCCA_UVC
+#include "uvc_desc.h"
+#define D_UVC(v) UVC_DESC_BLOCK((v), 2)                    /* the video function (uvc_desc.h), named as the product */
+#define UVC_LEN UVC_DESC_LEN
+#define USB_UVC_NIF UVC_NIF
+#else
+#define D_UVC(v)
+#define UVC_LEN 0
+#define USB_UVC_NIF 0
+#endif
 #define BCD_LO(cdc) (0x10 * (FELUCCA_UAC + FELUCCA_UAC_48K) + 0x20 * UA_MC + 0x40 * FELUCCA_UAC_OUT + 0x08 * FELUCCA_UAC_AS_FIRST + \
                      0x80 * (FELUCCA_UAC_MIDI_LAST == 1) + ((cdc) ? 0x01 + 2 * FELUCCA_USB_LAYOUT : 0))
-#define BCD_HI (0x03 + (FELUCCA_UAC_MIDI_LAST == 2) + 2 * FELUCCA_UAC_IAD)
+#define BCD_HI (0x03 + (FELUCCA_UAC_MIDI_LAST == 2) + 2 * FELUCCA_UAC_IAD + 0x10 * FELUCCA_UVC)   /* (video: 19.xx) */
 #define D_DEV(bcdusb, cls, sub, proto, cdc)                                                          \
     18, 1, (bcdusb) & 0xFF, (bcdusb) >> 8, (cls), (sub), (proto), 64, 0x09, 0x12, FELUCCA_USB_PID & 0xFF, \
     FELUCCA_USB_PID >> 8, BCD_LO(cdc), BCD_HI, 1, 2, 0, 1
@@ -642,10 +660,11 @@ static uint32_t midi_out_room(void)                  /* free slots in the out ri
 /* without the console (FELUCCA_CDC=0, or usb_cdc_on = 0): class 0, no IAD, as a plain USB-MIDI / audio device.
  * FELUCCA_UAC_IAD=1: an IAD over the audio function (audio control + its collection), so the device is misc / IAD
  * (EF 02 01, USB 2.00); with the console the IADs are there anyway. */
-#if FELUCCA_UAC_IAD
-#define CFG_LEN_PLAIN (9 + 8 + AUD_LEN)
+#if FELUCCA_UAC_IAD || FELUCCA_UVC                          /* (the video function's IAD: misc / IAD, the audio one too) */
+#define CFG_LEN_PLAIN (9 + 8 + AUD_LEN + UVC_LEN)
 static const uint8_t DEV_DESC_PLAIN[18] = {D_DEV(0x0200, 0xEF, 0x02, 0x01, 0)};
-static const uint8_t CFG_DESC_PLAIN[] = {D_CFG(CFG_LEN_PLAIN, AUD_NIF), D_IAD(0, AUD_FN_NIF, 1, 1, 0), D_AUDIO(0)};
+static const uint8_t CFG_DESC_PLAIN[] = {D_CFG(CFG_LEN_PLAIN, AUD_NIF + USB_UVC_NIF), D_IAD(0, AUD_FN_NIF, 1, 1, 0), D_AUDIO(0)
+                                         D_UVC(AUD_NIF)};
 #else
 #define CFG_LEN_PLAIN (9 + AUD_LEN)
 static const uint8_t DEV_DESC_PLAIN[18] = {D_DEV(0x0110, 0, 0, 0, 0)};
@@ -653,14 +672,14 @@ static const uint8_t CFG_DESC_PLAIN[] = {D_CFG(CFG_LEN_PLAIN, AUD_NIF), D_AUDIO(
 #endif
 typedef char cfg_plain_len_ok[sizeof CFG_DESC_PLAIN == CFG_LEN_PLAIN ? 1 : -1];
 #if FELUCCA_CDC
-#define CFG_LEN (9 + 8 + AUD_LEN + CDC_LEN)
-#define USB_NIF (AUD_NIF + 2)
+#define CFG_LEN (9 + 8 + AUD_LEN + UVC_LEN + CDC_LEN)
+#define USB_NIF (AUD_NIF + USB_UVC_NIF + 2)
 #if FELUCCA_USB_LAYOUT == 1
 #define AUD_IF_CDC 2u                                      /* the audio function's first interface */
 #define CDC_IF_CDC 0u
 #else
 #define AUD_IF_CDC 0u
-#define CDC_IF_CDC AUD_NIF
+#define CDC_IF_CDC (AUD_NIF + USB_UVC_NIF)                 /* (after the video function, FELUCCA_UVC) */
 #endif
 #if FELUCCA_USB_LAYOUT == 2
 static const uint8_t DEV_DESC[18] = {D_DEV(0x0200, 0x00, 0x00, 0x01, 1)};
@@ -676,6 +695,7 @@ static const uint8_t CFG_DESC[] = {
 #endif
     D_IAD(AUD_IF_CDC, AUD_FN_NIF, 1, 1, 0),               /* IAD: audio + MIDI */
     D_AUDIO(AUD_IF_CDC)
+    D_UVC(AUD_NIF)
 #if FELUCCA_USB_LAYOUT != 1
     D_CDC(CDC_IF_CDC)
 #endif
@@ -914,6 +934,10 @@ static void msc_config(void)                            /* disk mode's SET_CONFI
 }
 #endif
 
+#if FELUCCA_UVC
+#include "uvc.c"                                        /* the video stream and its requests (GPL-3.0-only) */
+#endif
+
 static void ep1_config(void)
 {
     fm1_usb_ep_txbuf(1, ep1tx);
@@ -963,6 +987,10 @@ no_cdc:;
 #endif
     fm1_usb_ep_enable(1u << 4);
     uac_stream(0);
+#endif
+#if FELUCCA_UVC
+    uvc_ep4_config();
+    uvc_stream(0);
 #endif
 }
 
@@ -1018,6 +1046,9 @@ static void ep0_service(void)
 #if FELUCCA_UAC
         uac.e0_rx = 0;
 #endif
+#if FELUCCA_UVC
+        uvc.e0_rx = 0;
+#endif
         return;
     }
     if (csr & 0x10u) {                                  /* SetupEnd: the host abandoned the transfer */
@@ -1028,6 +1059,9 @@ static void ep0_service(void)
 #endif
 #if FELUCCA_UAC
         uac.e0_rx = 0;
+#endif
+#if FELUCCA_UVC
+        uvc.e0_rx = 0;
 #endif
     }
     if (usb.e0_tx) {
@@ -1056,11 +1090,33 @@ static void ep0_service(void)
         goto ack;
     }
 #endif
+#if FELUCCA_UVC
+    if (uvc.e0_rx) {                                    /* SET_CUR PROBE / COMMIT's block: ours whatever it asks */
+        uvc.e0_rx = 0;
+        goto ack;
+    }
+#endif
     for (i = 0; i < 8u; i++)
         s[i] = ep0buf[i];
     usb.setups++;
     wvalue = (uint16_t)(s[2] | s[3] << 8);
     wlength = (uint16_t)(s[6] | s[7] << 8);
+#if FELUCCA_UVC
+    if ((s[0] & 0x7Fu) == 0x21u && (s[4] == UVC_VC_IF || s[4] == UVC_VS_IF)) {   /* class, to a video interface */
+        switch (uvc_setup(s, wlength)) {
+        case UVC_R_SENT:
+            return;
+        case UVC_R_DATA:
+            sie_wr(S_INDEX, 0);
+            sie_wr(S_CSR0, 0x40);                       /* the data stage follows */
+            return;
+        case UVC_R_ACK:
+            goto ack;
+        default:
+            goto stall;
+        }
+    }
+#endif
     switch ((uint32_t)s[0] << 8 | s[1]) {
     case 0x0005:                                        /* SET_ADDRESS */
         usb.pend_addr = s[2] & 0x7Fu;
@@ -1104,6 +1160,10 @@ static void ep0_service(void)
         if (usb.config != 1u)
             uo_stream(0);
 #endif
+#if FELUCCA_UVC
+        if (usb.config != 1u)
+            uvc_stream(0);
+#endif
         goto ack;
     case 0x8008:
         e0_send(&usb.config, 1, wlength);
@@ -1128,6 +1188,13 @@ static void ep0_service(void)
             goto ack;
         }
 #endif
+#if FELUCCA_UVC
+        if (s[4] == UVC_VS_IF && wvalue <= 1u && usb.config) {   /* alt 1: the computer starts the video */
+            uvc_ep4_reset();
+            uvc_stream(wvalue);
+            goto ack;
+        }
+#endif
         if (wvalue == 0)
             goto ack;
         goto stall;
@@ -1148,6 +1215,14 @@ static void ep0_service(void)
             return;
         }
 #endif
+#if FELUCCA_UVC
+        if (s[4] == UVC_VS_IF) {
+            static uint8_t alt_v;
+            alt_v = uvc.alt;
+            e0_send(&alt_v, 1, wlength);
+            return;
+        }
+#endif
         e0_send(zero2, 1, wlength);
         return;
     case 0x0201: {                                      /* CLEAR_FEATURE(ENDPOINT_HALT): data toggle reset */
@@ -1155,6 +1230,10 @@ static void ep0_service(void)
 #if FELUCCA_UAC
         if (wvalue == 0 && (s[4] == 0x84u || (FELUCCA_UAC_OUT && s[4] == 0x04u)))
             goto ack;                                   /* isochronous: no halt, no toggle */
+#endif
+#if FELUCCA_UVC
+        if (wvalue == 0 && s[4] == 0x84u)
+            goto ack;
 #endif
         if (wvalue != 0 || ep > last)
             goto stall;                                 /* not an endpoint we have */
@@ -2387,6 +2466,10 @@ static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
 #if FELUCCA_UAC_OUT
         uo_stream(0);
 #endif
+#if FELUCCA_UVC
+        uvc.e0_rx = 0;
+        uvc_stream(0);
+#endif
         fm1_usb_ep0_buf(ep0buf);
         sie_wr(S_INTRUSBE, 0x07);
         sie_wr(S_INTRTX1E, 0x01);
@@ -2424,6 +2507,9 @@ static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
 #endif
 #if FELUCCA_UAC
     uac_service();
+#endif
+#if FELUCCA_UVC
+    uvc_service();
 #endif
 }
 
