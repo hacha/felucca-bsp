@@ -645,14 +645,16 @@ static uint32_t midi_out_room(void)                  /* free slots in the out ri
 #define D_UVC(v) UVC_DESC_BLOCK((v), 2)                    /* the video function (uvc_desc.h), named as the product */
 #define UVC_LEN UVC_DESC_LEN
 #define USB_UVC_NIF UVC_NIF
+#define USB_UVC_BCD (0x10 + (UVC_H != 240u ? 0x20 : 0))   /* bcdDevice's high byte: video +0x10, another size +0x20 */
 #else
+#define USB_UVC_BCD 0
 #define D_UVC(v)
 #define UVC_LEN 0
 #define USB_UVC_NIF 0
 #endif
 #define BCD_LO(cdc) (0x10 * (FELUCCA_UAC + FELUCCA_UAC_48K) + 0x20 * UA_MC + 0x40 * FELUCCA_UAC_OUT + 0x08 * FELUCCA_UAC_AS_FIRST + \
                      0x80 * (FELUCCA_UAC_MIDI_LAST == 1) + ((cdc) ? 0x01 + 2 * FELUCCA_USB_LAYOUT : 0))
-#define BCD_HI (0x03 + (FELUCCA_UAC_MIDI_LAST == 2) + 2 * FELUCCA_UAC_IAD + 0x10 * FELUCCA_UVC)   /* (video: +0x10, 0x13.xx) */
+#define BCD_HI (0x03 + (FELUCCA_UAC_MIDI_LAST == 2) + 2 * FELUCCA_UAC_IAD + USB_UVC_BCD)
 #define D_DEV(bcdusb, cls, sub, proto, cdc)                                                          \
     18, 1, (bcdusb) & 0xFF, (bcdusb) >> 8, (cls), (sub), (proto), 64, 0x09, 0x12, FELUCCA_USB_PID & 0xFF, \
     FELUCCA_USB_PID >> 8, BCD_LO(cdc), BCD_HI, 1, 2, 0, 1
