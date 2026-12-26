@@ -178,7 +178,8 @@ and failures at each transfer. The audio fixture checks parameter rejection,
 SRAM boundaries and clocks. On Linux it also maps an SRAM-address buffer to test
 successful startup, busy rejection, ISR helpers and restart with a different
 buffer/size; other hosts explicitly report that fixture portion as skipped.
-`tests/lcd_hw_test.c` checks the actual SPI completion and timeout handling.
+`tests/lcd_hw_test.c` checks the actual SPI completion and timeout handling, and
+the scanline read against a panel that answers one command late, as the FM-1's.
 
 Build both hwtest images with `examples/hwtest/build.sh` and the JieLi toolchain.
 Compile `tests/board_compile.c` with the same include paths to check audio and
