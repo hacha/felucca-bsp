@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* USB video (UVC 1.0, FELUCCA_UVC): the descriptors usb.c puts into its configuration. Derived from Synthesthetic's
  * firmware/src/uvc_desc.h (https://github.com/michaeljsmalley/synthesthetic, GPL-3.0-only, by the Synthesthetic
- * contributors), for the Rasterbloom branch of fm1-base: no processing unit (no camera controls), a frame size the
+ * contributors), for the usb-video branch of fm1-base: no processing unit (no camera controls), a frame size the
  * build sets. A GPL file: a firmware built with FELUCCA_UVC is GPL-3.0 as a whole (MPL-2.0 section 3.3).
  *
  * One camera input terminal, one output terminal, one MJPEG format, one UVC_W x UVC_H frame at 30 fps, one

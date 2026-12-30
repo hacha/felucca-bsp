@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* USB video (UVC 1.0, FELUCCA_UVC): the stream and the video class requests, #included by usb.c (after e0_send, before
  * ep0_service). Derived from Synthesthetic's firmware/src/usb.c (https://github.com/michaeljsmalley/synthesthetic,
- * GPL-3.0-only; its video part by the Synthesthetic contributors), for the Rasterbloom branch of fm1-base: the frames
+ * GPL-3.0-only; its video part by the Synthesthetic contributors), for the usb-video branch of fm1-base: the frames
  * come from the app (uvc_send), not a video core; no camera controls. A GPL file: a firmware built with FELUCCA_UVC
  * is GPL-3.0 as a whole.
  *

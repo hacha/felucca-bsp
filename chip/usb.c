@@ -76,7 +76,7 @@
 #ifndef FELUCCA_UAC_IAD
 #define FELUCCA_UAC_IAD 0
 #endif
-/* FELUCCA_UVC=1 (the Rasterbloom branch): a USB video function, the FM-1 as a webcam (uvc.c, uvc_desc.h: GPL-3.0-only,
+/* FELUCCA_UVC=1 (the usb-video branch): a USB video function, the FM-1 as a webcam (uvc.c, uvc_desc.h: GPL-3.0-only,
  * from Synthesthetic). Its stream is on EP4, the USB audio input's: not with FELUCCA_UAC. */
 #ifndef FELUCCA_UVC
 #define FELUCCA_UVC 0
