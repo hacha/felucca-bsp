@@ -21,7 +21,7 @@ static void e0_send(const uint8_t *p, uint16_t len, uint16_t wlen);   /* (usb.c,
 
 #define UVC_PROBE_LEN 26u                              /* UVC 1.0 probe / commit block */
 #define UVC_FRAME_TICKS (UVC_INTERVAL / 10u * FM1_TICKS_PER_US)   /* the frame interval on fm1_ticks */
-#define UVC_STALL_POLLS 40u                            /* polls a queued packet may wait (20 ms at 2 kHz) */
+#define UVC_STALL_POLLS 200u                           /* polls a queued packet may wait (20 ms at 10 kHz; uvc.wait: a byte) */
 #if FELUCCA_USB_LAYOUT == 1
 #error "FELUCCA_UVC: the video function follows the audio one (FELUCCA_USB_LAYOUT 0, 2 or 3)"
 #endif
@@ -155,7 +155,7 @@ static uint32_t uvc_packet_next(uint8_t *dst)          /* the next packet into d
     return n + 2u;
 }
 
-/* the poll (TIMER5, 2 kHz): queue the next packet as soon as the last has gone (TxPktRdy clear) */
+/* the poll (TIMER5, every 10 kHz tick in fm1-base): queue the next packet as soon as the last has gone (TxPktRdy clear) */
 static void uvc_service(void)
 {
     uint32_t csr, n;
